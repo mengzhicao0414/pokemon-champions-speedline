@@ -81,10 +81,16 @@ def parse_rows(payload):
     return sections
 
 def fetch_pokemon(item):
-    fmt, entry = item
+    fmt, entry, season = item
     name = entry["showdownId"]
     path = "/api/battle/" + fmt + "/" + urllib.parse.quote(name, safe="")
-    return name, parse_rows(get_json(path))
+    payload = get_json(path + '?season=' + season + '&days=1')
+    daily = payload.get('daily', [])
+    if not daily:
+        return name, {v: [] for v in CATEGORIES.values()}
+    if daily[0].get('season') != season:
+        raise ValueError('Unexpected season for ' + name)
+    return name, parse_rows(daily[0])
 
 def main():
     previous = json.loads((ROOT / "usage.json").read_text(encoding="utf-8"))
@@ -94,14 +100,21 @@ def main():
         raise ValueError("Index incomplete; preserving old snapshot")
     names = json.loads((ROOT / "usage_names.json").read_text(encoding="utf-8"))
     output = {"source": "Pokémon Champions Battle Data · in-game Battle Data",
-              "url": BASE + "/api_guide", "names": names, "formats": {}}
+              "url": BASE + "/api_guide", "names": names, "formats": {}, "regulation": "M-D"}
     for key, fmt in FORMATS.items():
-        ranking = get_json("/api/rankings?format=" + fmt)
+        available = get_json("/api/rankings?format=" + fmt).get("seasons", [])
+        candidates = sorted((s for s in available if s in {"M9", "M10", "M11"}), key=lambda s: int(s[1:]), reverse=True)
+        if not candidates:
+            raise ValueError("No M-D season data yet")
+        season = candidates[0]
+        ranking = get_json("/api/rankings?format=" + fmt + "&season=" + season)
+        if ranking.get("season") != season:
+            raise ValueError("Unexpected rankings season")
         ranked = ranking.get("rankings")
         if not isinstance(ranked, list) or len(ranked) < 200:
             raise ValueError(f"Rankings incomplete: {fmt}")
         lookup = {x.get("showdownId"): x for x in entries if isinstance(x, dict)}
-        targets = [(fmt, lookup[x["showdownId"]]) for x in ranked
+        targets = [(fmt, lookup[x["showdownId"]], season) for x in ranked
                    if isinstance(x, dict) and x.get("showdownId") in lookup]
         if len(targets) < 200:
             raise ValueError(f"Too few indexed Pokemon: {fmt}")
@@ -129,14 +142,14 @@ def main():
                 pokemon[name]["rank"] = int(row["position"])
         # Do not claim today's date is the observation date: use the latest dated
         # upstream snapshot when available, otherwise retain a clear unknown label.
-        sample = get_json("/api/battle/" + fmt + "/garchomp?days=1")
+        sample = get_json("/api/battle/" + fmt + "/garchomp?season=" + season + "&days=1")
         daily = sample.get("daily", []) if isinstance(sample, dict) else []
-        observed = daily[0].get("date", "") if daily else ""
+        observed = daily[0].get("date", "") if daily and daily[0].get("season") == season else ""
         try:
             observed = dt.datetime.strptime(observed, "%d_%m_%Y").strftime("%B %d, %Y")
         except ValueError:
             observed = "Unknown (current upstream snapshot)"
-        output["formats"][key] = {"updated": observed, "pokemon": pokemon}
+        output["formats"][key] = {"updated": observed, "season": season, "pokemon": pokemon}
     # Fail closed: never replace with a visibly older dated snapshot.
     for key in FORMATS:
         old = previous.get("formats", {}).get(key, {}).get("updated", "")
