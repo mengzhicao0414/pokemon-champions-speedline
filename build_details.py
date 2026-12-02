@@ -147,7 +147,7 @@ def main():
             "pp": changed("pp", info.get("pp", "")),
         }
     cards = re.findall(r'<article id="([^"]+)" class="card" data-usage-key="([^"]+)"', html)
-    aliases = {"gourgeistsmall":"gourgeist", "gourgeistlarge":"gourgeist", "gourgeistsuper":"gourgeist", "vivillonfancy":"vivillon"}
+    aliases = {"gourgeistsmall":"gourgeist", "gourgeistlarge":"gourgeist", "gourgeistsuper":"gourgeist", "vivillonfancy":"vivillon", "greninjabond":"greninja", "tatsugiridroopy":"tatsugiri", "tatsugiristretchy":"tatsugiri", "tatsugiricurly":"tatsugiri"}
     card_pools = {}
     for card_id, english in cards:
         key = aliases.get(identifier(english), identifier(english))
@@ -177,6 +177,17 @@ def main():
         result["abilities"][english] = {"description": desc, "language": lang}
 
     path = ROOT / "details.json"
+    # Preserve manually verified Champions 1.3.0 descriptions and overrides.
+    previous = json.loads(path.read_text(encoding="utf-8"))
+    verified = {
+        "moves": ("Conversion", "Conversion 2", "Crush Grip", "Doodle", "Dragon Energy", "Luster Purge", "Magma Storm", "Mist Ball", "Order Up", "Thunder Cage", "Rock Slide", "Frost Breath", "Metal Sound", "Screech", "Steel Wing", "Hard Press"),
+        "items": ("Adrenaline Orb", "Assault Vest", "Choice Band", "Choice Specs", "Flame Orb", "Heatranite", "Latiasite", "Latiosite", "Mirror Herb", "Tatsugirinite", "Toxic Orb", "Weakness Policy"),
+        "abilities": ("Battle Bond", "Color Change", "Commander", "Costar", "Download", "Dragon\u0027s Maw", "Slow Start", "Special Order", "Storm Drain", "Toxic Boost", "Transistor", "Water Compaction", "Water Veil", "Flash Fire", "Stalwart"),
+    }
+    for section, keys in verified.items():
+        for key in keys:
+            if key in previous.get(section, {}):
+                result[section][key] = previous[section][key]
     path.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     for key, entries in result.items():
         print(key, len(entries), "described", sum(bool(item["description"]) for item in entries.values()),
