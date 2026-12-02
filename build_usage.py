@@ -105,19 +105,22 @@ def main():
         available = get_json("/api/rankings?format=" + fmt).get("seasons", [])
         candidates = sorted((s for s in available if s in {"M9", "M10", "M11"}), key=lambda s: int(s[1:]), reverse=True)
         if not candidates:
-            raise ValueError("No M-D season data yet")
+            print("No M-D season data yet; preserving previous snapshot")
+            return
         season = candidates[0]
         ranking = get_json("/api/rankings?format=" + fmt + "&season=" + season)
         if ranking.get("season") != season:
             raise ValueError("Unexpected rankings season")
         ranked = ranking.get("rankings")
         if not isinstance(ranked, list) or len(ranked) < 200:
-            raise ValueError(f"Rankings incomplete: {fmt}")
+            print(f"M-D rankings incomplete: {fmt}; preserving previous snapshot")
+            return
         lookup = {x.get("showdownId"): x for x in entries if isinstance(x, dict)}
         targets = [(fmt, lookup[x["showdownId"]], season) for x in ranked
                    if isinstance(x, dict) and x.get("showdownId") in lookup]
         if len(targets) < 200:
-            raise ValueError(f"Too few indexed Pokemon: {fmt}")
+            print(f"M-D index incomplete: {fmt}; preserving previous snapshot")
+            return
         pokemon = {}
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
             futures = {pool.submit(fetch_pokemon, t): t for t in targets}
@@ -131,7 +134,8 @@ def main():
                         species_name = "Maushold"
                     pokemon[species_name] = sections
         if len(pokemon) < 200:
-            raise ValueError(f"Incomplete usage data for {fmt}: {len(pokemon)}")
+            print(f"M-D usage data incomplete for {fmt}: {len(pokemon)}; preserving previous snapshot")
+            return
         for row in ranked:
             if not isinstance(row, dict):
                 continue
@@ -166,7 +170,8 @@ def main():
     for key in FORMATS:
         observed = date(output["formats"][key]["updated"])
         if observed is None or observed < cutoff:
-            raise ValueError(f"M-D snapshot not yet available for {key}; preserving previous dated data")
+            print(f"M-D snapshot not yet available for {key}; preserving previous dated data")
+            return
     destination = ROOT / "usage.json"
     serialized = json.dumps(output, ensure_ascii=False, separators=(",", ":")) + "\n"
     if destination.read_text(encoding="utf-8") != serialized:
