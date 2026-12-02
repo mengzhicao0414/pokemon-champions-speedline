@@ -148,6 +148,12 @@ def main():
                 return None
         if date(old) and date(new) and date(new) < date(old):
             raise ValueError(f"Stale source for {key}: {new} < {old}")
+    # M-D starts on December 2, 2026. Require a dated snapshot for both formats.
+    cutoff = dt.datetime(2026, 12, 2)
+    for key in FORMATS:
+        observed = date(output["formats"][key]["updated"])
+        if observed is None or observed < cutoff:
+            raise ValueError(f"M-D snapshot not yet available for {key}; preserving previous dated data")
     destination = ROOT / "usage.json"
     serialized = json.dumps(output, ensure_ascii=False, separators=(",", ":")) + "\n"
     if destination.read_text(encoding="utf-8") != serialized:
