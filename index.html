@@ -469,6 +469,15 @@ h2 { font-size:18px; line-height:1.15; margin:0; letter-spacing:-.02em; }
 :root[data-theme="dark"] .temp-tag a{color:inherit}
 :root[data-theme="dark"] input::placeholder{color:#a6b2c3}
 :root[data-theme="dark"] :focus-visible{outline-color:#9ac5ff}
+
+/* Keep type labels readable against their actual type colors in dark mode. */
+:root[data-theme="dark"] .matchup-value{color:#e7edf5}
+:root[data-theme="dark"] .matchup-value.weak{color:#ff9696}
+:root[data-theme="dark"] .matchup-value.resist{color:#8ce7ad}
+:root[data-theme="dark"] #type-guide .empty,:root[data-theme="dark"] .empty{color:#aab8cb}
+:root[data-theme="dark"] .type-pill,:root[data-theme="dark"] .type-name{font-weight:800}
+:root[data-theme="dark"] .type-badge,:root[data-theme="dark"] .matchup-type,:root[data-theme="dark"] .disc,:root[data-theme="dark"] #type-guide .type-pill,:root[data-theme="dark"] #type-guide .type-name,:root[data-theme="dark"] .type-filter-options button{color:var(--type-contrast,#fff)!important;text-shadow:none}
+:root[data-theme="dark"] .type-pill:not([style]),:root[data-theme="dark"] .type-name:not([style]){color:#e7edf5!important}
 </style>
 </head>
 <body>
@@ -8275,5 +8284,13 @@ calcDialog.addEventListener('click',event=>{if(event.target===calcDialog)calcDia
 calcDialog.addEventListener('close',()=>calcTrigger?.focus({preventScroll:true}));
 </script>
 
+<script>
+(function(){
+ const selector='.type-badge,.matchup-type,.disc,#type-guide .type-pill,#type-guide .type-name,.type-filter-options button';
+ function fix(el){if(!el.style.background&&!el.style.backgroundColor)return;const m=getComputedStyle(el).backgroundColor.match(/[\d.]+/g);if(!m||m.length<3)return;const c=m.slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)});const l=.2126*c[0]+.7152*c[1]+.0722*c[2];el.style.setProperty('--type-contrast',l>.179?'#11151c':'#ffffff');}
+ function scan(root){if(root.nodeType!==1)return;if(root.matches(selector))fix(root);root.querySelectorAll(selector).forEach(fix);}
+ document.addEventListener('DOMContentLoaded',()=>{scan(document.body);new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)scan(n)}).observe(document.body,{childList:true,subtree:true});});
+})();
+</script>
 </body>
 </html>
