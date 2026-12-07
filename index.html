@@ -478,6 +478,8 @@ h2 { font-size:18px; line-height:1.15; margin:0; letter-spacing:-.02em; }
 :root[data-theme="dark"] .type-pill,:root[data-theme="dark"] .type-name{font-weight:800}
 :root[data-theme="dark"] .type-badge,:root[data-theme="dark"] .matchup-type,:root[data-theme="dark"] .disc,:root[data-theme="dark"] #type-guide .type-pill,:root[data-theme="dark"] #type-guide .type-name,:root[data-theme="dark"] .type-filter-options button{color:var(--type-contrast,#fff)!important;text-shadow:none}
 :root[data-theme="dark"] .type-pill:not([style]),:root[data-theme="dark"] .type-name:not([style]){color:#e7edf5!important}
+
+.jump .type-filter{margin:8px 0 0}.jump .type-filter-body{max-height: min(35dvh,260px);overflow:auto}.rank-filter{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}.rank-filter button{flex:1;min-height:34px;padding:5px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;font-size:12px;font-weight:750;cursor:pointer}.rank-filter button[aria-pressed="true"]{background:#285b96;color:white;border-color:#285b96}.jump .type-filter-hint:empty{display:none}.jump .type-filter-clear{min-height:32px}
 </style>
 </head>
 <body>
@@ -509,11 +511,12 @@ h2 { font-size:18px; line-height:1.15; margin:0; letter-spacing:-.02em; }
     <div class="nav-title">常规形态 · 每20基础速度快速标签</div>
     <div class="nav-row"><a class="chip speed-chip" href="#reg-p-168-0">40速</a><a class="chip speed-chip" href="#reg-p-36-0">60速</a><a class="chip speed-chip" href="#reg-42">80速</a><a class="chip speed-chip" href="#reg-18">100速</a><a class="chip speed-chip" href="#reg-7">120速</a><a class="chip speed-chip" href="#reg-p-135-0">140速</a></div>
 
-    <div class="nav-row temp-row" id="temp-row" aria-label="Mega 区与临时标签"><a class="chip speed-chip" href="#mega-block">Mega区</a></div>
+    <div class="nav-row temp-row" id="temp-row" aria-label="页面顶部、Mega 区与临时标签"><a class="chip speed-chip" href="#top" id="quick-top">↑ 顶部</a><a class="chip speed-chip" href="#mega-block">Mega区</a></div>
+    <details class="type-filter" id="type-filter"><summary id="type-filter-summary">筛选 · 全部</summary><div class="type-filter-body"><div class="rank-filter" role="group" aria-label="使用率筛选"><button type="button" data-rank-filter="all" aria-pressed="true">全部排名</button><button type="button" data-rank-filter="single" aria-pressed="false">单打前70</button><button type="button" data-rank-filter="double" aria-pressed="false">双打前70</button></div><p id="rank-filter-status" class="type-filter-hint" role="status"></p><p class="type-filter-hint">选一种属性，或选两种属性查看同时拥有它们的形态。</p><div class="type-filter-options" id="type-filter-options" role="group" aria-label="筛选宝可梦属性"></div><button type="button" class="type-filter-clear" id="type-filter-clear">清除全部筛选</button></div></details>
   </section>
 
   <div class="dex-sort" role="group" aria-label="图鉴排序"><button type="button" data-sort="speed" aria-pressed="true">基础速度</button><button type="button" data-sort="single" aria-pressed="false">单打使用排名</button><button type="button" data-sort="double" aria-pressed="false">双打使用排名</button><span class="dex-sort-status" id="dex-sort-status" role="status">按基础速度排序</span></div>
-  <details class="type-filter" id="type-filter"><summary id="type-filter-summary">属性筛选 · 全部</summary><div class="type-filter-body"><p class="type-filter-hint">选一种属性，或选两种属性查看同时拥有它们的形态。</p><div class="type-filter-options" id="type-filter-options" role="group" aria-label="筛选宝可梦属性"></div><button type="button" class="type-filter-clear" id="type-filter-clear">清除筛选</button></div></details>
+
   <section id="regular-block"><div class="section-head"><div><h3>常规及其他形态（340）</h3></div><div class="desc">按基础速度从高到低<br>同速按全国图鉴排序</div></div><div class="cards">
 <article id="reg-md-894-0" class="card" data-usage-key="Regieleki" data-search="雷吉艾勒奇 Regieleki 雷吉艾勒奇">
 <div class="speed-rail"><div class="speed-num">200</div><div class="speed-label">速度</div><div class="order">速度序 #1</div></div>
@@ -7852,6 +7855,9 @@ const dexSections=['regular-block','mega-block'].map(id=>{
   return {section,container,original,positions:new Map(original.map((card,index)=>[card,index])),labels:new Map(original.map(card=>[card,card.querySelector('.order')?.textContent||'']))};
 });
 const selectedDexTypes=new Set();
+let rankFilter='all',rankFilterData=null,rankFilterRequest=0;
+const rankFilterButtons=[...document.querySelectorAll('[data-rank-filter]')];
+const rankFilterStatus=document.getElementById('rank-filter-status');
 const typeFilterOptions=document.getElementById('type-filter-options');
 const typeFilterSummary=document.getElementById('type-filter-summary');
 const typeFilterClear=document.getElementById('type-filter-clear');
@@ -7860,7 +7866,7 @@ const dexFilterSections=dexSections.map(({section,container,original})=>{
   const heading=section.querySelector('h3');
   const title=heading.textContent.replace(/（.*）$/,'');
   const empty=document.createElement('p');empty.className='type-filter-empty';empty.hidden=true;
-  empty.textContent='没有符合所选属性的形态。';container.after(empty);
+  empty.textContent='没有符合当前筛选条件的形态。';container.after(empty);
   return {heading,title,empty,original};
 });
 function applyDexTypeFilter(){
@@ -7868,11 +7874,12 @@ function applyDexTypeFilter(){
   for(const {heading,title,empty,original} of dexFilterSections){
     let count=0;
     for(const card of original){
-      card.hidden=![...selectedDexTypes].every(type=>dexTypeCards.get(card).has(type));
+      const rank=Number(rankFilterData?.pokemon[card.dataset.usageKey]?.rank);
+      card.hidden=![...selectedDexTypes].every(type=>dexTypeCards.get(card).has(type)) || (rankFilter!=='all'&&!(rank>=1&&rank<=70));
       if(!card.hidden)count++;
     }
     total+=count;empty.hidden=count>0;
-    heading.textContent=title+'（'+(selectedDexTypes.size?count+' / ':'')+original.length+'）';
+    heading.textContent=title+'（'+(selectedDexTypes.size||rankFilter!=='all'?count+' / ':'')+original.length+'）';
   }
   for(const button of typeFilterOptions.querySelectorAll('button')){
     const selected=selectedDexTypes.has(button.dataset.type);
@@ -7880,10 +7887,13 @@ function applyDexTypeFilter(){
     button.textContent=(selected?'✓ ':'')+button.dataset.type;
     button.disabled=selectedDexTypes.size===2&&!selected;
   }
-  typeFilterSummary.textContent='属性筛选 · '+(selectedDexTypes.size?[...selectedDexTypes].join('＋')+' · '+total+' 个形态':'全部');
-  typeFilterClear.hidden=selectedDexTypes.size===0;
+  typeFilterSummary.textContent='筛选 · '+(selectedDexTypes.size?[...selectedDexTypes].join('＋'):'全部属性')+(rankFilter==='all'?'':' · '+(rankFilter==='single'?'单打':'双打')+'前70')+' · '+total+' 个形态';
+  typeFilterClear.hidden=selectedDexTypes.size===0&&rankFilter==='all';
+  rankFilterButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rankFilter===rankFilter)));
 }
-function clearDexTypeFilter(){selectedDexTypes.clear();applyDexTypeFilter();}
+function clearDexTypeFilter(){rankFilterRequest++;selectedDexTypes.clear();rankFilter='all';rankFilterData=null;rankFilterStatus.textContent='';applyDexTypeFilter();}
+rankFilterButtons.forEach(button=>button.addEventListener('click',async()=>{const mode=button.dataset.rankFilter;const request=++rankFilterRequest;if(mode==='all'){rankFilter='all';rankFilterData=null;rankFilterStatus.textContent='';applyDexTypeFilter();return;}rankFilterStatus.textContent='正在读取排名…';try{const data=await getUsageData();if(request!==rankFilterRequest)return;const dataset=data.formats[mode];if(!Object.values(dataset.pokemon).some(p=>Number(p.rank)>=1&&Number(p.rank)<=70))throw Error('排名暂不可用');rankFilter=mode;rankFilterData=dataset;rankFilterStatus.textContent=(data.regulation==='M-D'?'M-D':'历史赛季')+' · '+dataset.updated+' · Mega 沿用原形态排名';applyDexTypeFilter();}catch(e){if(request===rankFilterRequest)rankFilterStatus.textContent=e.message||'读取失败';}}));
+document.getElementById('quick-top').addEventListener('click',e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});});
 for(const type of moveTypeOrder){
   const index=matchupTypes.indexOf(type);
   const button=document.createElement('button');button.type='button';button.dataset.type=type;
