@@ -55,6 +55,15 @@ tbody tr:nth-child(even){background:var(--theme-bg-f7f9fc,#f7f9fc)}tbody th{text
 :root[data-theme="dark"] .temp-tag a{color:inherit}
 :root[data-theme="dark"] input::placeholder{color:#a6b2c3}
 :root[data-theme="dark"] :focus-visible{outline-color:#9ac5ff}
+
+/* Keep type labels readable against their actual type colors in dark mode. */
+:root[data-theme="dark"] .matchup-value{color:#e7edf5}
+:root[data-theme="dark"] .matchup-value.weak{color:#ff9696}
+:root[data-theme="dark"] .matchup-value.resist{color:#8ce7ad}
+:root[data-theme="dark"] #type-guide .empty,:root[data-theme="dark"] .empty{color:#aab8cb}
+:root[data-theme="dark"] .type-pill,:root[data-theme="dark"] .type-name{font-weight:800}
+:root[data-theme="dark"] .type-badge,:root[data-theme="dark"] .matchup-type,:root[data-theme="dark"] .disc,:root[data-theme="dark"] #type-guide .type-pill,:root[data-theme="dark"] #type-guide .type-name,:root[data-theme="dark"] .type-filter-options button{color:var(--type-contrast,#fff)!important;text-shadow:none}
+:root[data-theme="dark"] .type-pill:not([style]),:root[data-theme="dark"] .type-name:not([style]){color:#e7edf5!important}
 </style></head><body><main class="page"><header><h1>属性速查表</h1><a class="back" href="index.html">← 返回速度线</a></header>
 <div class="hero-theme-row"><label class="theme-control" for="theme-select"><span>外观</span><select id="theme-select" aria-label="网站外观"><option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></div><p class="intro">选择攻击或防御视角查看单属性相性。双属性需将两个属性的倍率相乘；不计特性、道具、天气或场地。</p>
 <nav class="switch" aria-label="选择属性速查视角"><button type="button" data-mode="attack" aria-pressed="true">攻击篇</button><button type="button" data-mode="defense" aria-pressed="false">防御篇</button></nav>
@@ -65,4 +74,12 @@ const buttons=[...document.querySelectorAll('[data-mode]')];
 function show(mode){const current=mode==='defense'?'defense':'attack';for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.mode===current));for(const id of ['attack','defense'])document.getElementById(id).hidden=id!==current;}
 for(const b of buttons)b.addEventListener('click',()=>{show(b.dataset.mode);history.replaceState(null,'','#'+b.dataset.mode);window.scrollTo({top:0,behavior:'instant'});});
 show(location.hash==='#defense'?'defense':'attack');
-</script></body></html>
+</script><script>
+(function(){
+ const selector='.type-badge,.matchup-type,.disc,#type-guide .type-pill,#type-guide .type-name,.type-filter-options button';
+ function fix(el){if(!el.style.background&&!el.style.backgroundColor)return;const m=getComputedStyle(el).backgroundColor.match(/[\d.]+/g);if(!m||m.length<3)return;const c=m.slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)});const l=.2126*c[0]+.7152*c[1]+.0722*c[2];el.style.setProperty('--type-contrast',l>.179?'#11151c':'#ffffff');}
+ function scan(root){if(root.nodeType!==1)return;if(root.matches(selector))fix(root);root.querySelectorAll(selector).forEach(fix);}
+ document.addEventListener('DOMContentLoaded',()=>{scan(document.body);new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)scan(n)}).observe(document.body,{childList:true,subtree:true});});
+})();
+</script>
+</body></html>
